@@ -1,0 +1,886 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bunker Breaker 3D - Trajectory Warfare</title>
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0; padding:20px;
+  background:#101827;color:white;
+  font-family:Arial,sans-serif;
+}
+main {max-width:950px;margin:auto}
+h1 {color:#67d5ff}
+.panel {
+  background:#1c2a3d;
+  border:1px solid #35475d;
+  border-radius:12px;
+  padding:15px;margin:12px 0;
+}
+.stats {
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+.stat {background:#26374d;padding:12px;border-radius:8px}
+canvas {
+  width:100%;height:auto;
+  background:#111e30;border-radius:10px;
+  display:block;touch-action:none;
+}
+button,input,select {
+  padding:10px;border-radius:7px;
+  border:1px solid #50637a;
+  background:#26374d;color:white;
+}
+button {cursor:pointer}
+button:hover {background:#365477}
+button:disabled {opacity:.4;cursor:not-allowed}
+.primary {background:#176bd0;border-color:#176bd0}
+.controls {display:flex;gap:8px;flex-wrap:wrap}
+.controls button {flex:1}
+.points {display:grid;grid-template-columns:1fr 1fr auto;gap:7px;margin:7px 0}
+.points input {width:100%;min-width:0}
+.small {color:#aabbd0;font-size:13px}
+@media(max-width:500px) {
+ body {padding:8px}
+ .stats {gap:5px}
+ .stat {padding:8px}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>🚀 BUNKER BREAKER 3D</h1>
+<p>Trajectory Warfare | TITAN X-90</p>
+
+<div class="stats">
+ <div class="stat">LEVEL<h2 id="level">1 / 5</h2></div>
+ <div class="stat">BUNKER HP<h2 id="hp">100%</h2></div>
+ <div class="stat">SCORE<h2 id="score">0</h2></div>
+</div>
+
+<div class="panel">
+ <h3 id="mission">LEVEL 1: FIRST CONTACT</h3>
+ <p id="description" class="small">
+ Learn to guide your projectile toward the enemy bunker.
+ </p>
+ <canvas id="battle" width="900" height="440"></canvas>
+ <p id="status" class="small">AWAITING FLIGHT PLAN</p>
+ <p id="ammo">AMMO: 5</p>
+</div>
+
+<div class="panel">
+<h3>MISSION SELECT</h3>
+<div class="controls" id="levels"></div>
+</div>
+
+<div class="panel">
+<h3>FLIGHT PATH GRAPH</h3>
+<p class="small">
+X = horizontal distance. Y = altitude.
+Click to add points. Drag points to change your projectile's trajectory.
+</p>
+
+<canvas id="graph" width="850" height="330"></canvas>
+
+<h3>Trajectory Settings</h3>
+<select id="curve">
+<option value="smooth">Smooth spline</option>
+<option value="quadratic">Quadratic curve</option>
+<option value="linear">Linear segments</option>
+</select>
+
+<h3>Waypoint Coordinates</h3>
+<div id="points"></div>
+
+<div class="controls">
+<button id="add">+ Add Point</button>
+<button id="remove">Remove Last</button>
+<button id="resetPath">Reset Path</button>
+</div>
+
+<div class="controls" style="margin-top:10px">
+<button id="parabola">Parabolic Preset</button>
+<button id="straight">Straight Preset</button>
+<button id="auto">Auto Plan</button>
+</div>
+
+<div class="panel">
+<strong>FLIGHT ANALYSIS</strong>
+<p id="analysis">Ready for calculations.</p>
+</div>
+
+<button id="fire" class="primary" style="width:100%;font-size:17px">
+🚀 LAUNCH PROJECTILE
+</button>
+
+<p id="feedback" class="small">Commander, plot your trajectory.</p>
+</div>
+
+<div class="panel">
+<h3>ENEMY DEFENSES</h3>
+<div id="defenses" class="small"></div>
+</div>
+</main>
+
+<script>
+// ==========================================
+// GAME CONFIGURATION
+// ==========================================
+
+const levels = [
+ {
+  name:"FIRST CONTACT", difficulty:"EASY",
+  description:"Learn the basics. No defensive obstacles.",
+  hp:100,ammo:5,obstacles:[]
+ },
+ {
+  name:"ENERGY WALL",difficulty:"NORMAL",
+  description:"Curve over or under an energy shield.",
+  hp:100,ammo:5,
+  obstacles:[{x:6,y:3.1,r:1.15,type:"SHIELD"}]
+ },
+ {
+  name:"TURRET ALLEY",difficulty:"NORMAL",
+  description:"Navigate around two automated turrets.",
+  hp:100,ammo:6,
+  obstacles:[
+   {x:4.2,y:2.5,r:.85,type:"TURRET"},
+   {x:7,y:4.6,r:.8,type:"TURRET"}
+  ]
+ },
+ {
+  name:"FORTRESS SHIELD",difficulty:"HARD",
+  description:"Multiple energy barriers surround the fortress.",
+  hp:100,ammo:7,
+  obstacles:[
+   {x:4,y:3.5,r:1,type:"SHIELD"},
+   {x:7,y:2.3,r:1,type:"SHIELD"}
+  ]
+ },
+ {
+  name:"THE IMPOSSIBLE ARC",difficulty:"EXPERT",
+  description:"Navigate overlapping enemy defenses.",
+  hp:100,ammo:8,
+  obstacles:[
+   {x:3.3,y:2.6,r:.85,type:"TURRET"},
+   {x:5.8,y:4.5,r:.95,type:"SHIELD"},
+   {x:8,y:2.4,r:.8,type:"TURRET"}
+  ]
+ }
+];
+
+// ==========================================
+// GAME STATE
+// ==========================================
+
+const $ = id => document.getElementById(id);
+const battle=$("battle"), bc=battle.getContext("2d");
+const graph=$("graph"), gc=graph.getContext("2d");
+
+let currentLevel=0;
+let unlocked=1;
+let hp=100;
+let ammo=5;
+let score=0;
+let hits=0;
+let projectile=null;
+let particles=[];
+let victory=false;
+let dragIndex=-1;
+let animationTime=0;
+
+let waypoints=[
+ [0,0],[3,2],[7,3],[10,3.5]
+];
+
+const targetHeight=3.5;
+
+const screenX=x=>120+x*66;
+const screenY=y=>350-y*44;
+
+const graphX=x=>50+x*75;
+const graphY=y=>285-y*48;
+
+// ==========================================
+// TRAJECTORY MATHEMATICS
+// ==========================================
+
+function interpolate(t) {
+ const n=waypoints.length;
+ if(n<2) return [0,0];
+
+ const mode=$("curve").value;
+
+ if(mode==="linear") {
+  const z=t*(n-1);
+  const i=Math.min(n-2,Math.floor(z));
+  const u=z-i;
+  return [
+   waypoints[i][0]*(1-u)+waypoints[i+1][0]*u,
+   waypoints[i][1]*(1-u)+waypoints[i+1][1]*u
+  ];
+ }
+
+ if(mode==="quadratic" && n===3) {
+  const a=waypoints[0];
+  const b=waypoints[1];
+  const c=waypoints[2];
+
+  return [
+   (1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0],
+   (1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]
+  ];
+ }
+
+ // Catmull-Rom smooth spline
+ const z=t*(n-1);
+ const i=Math.min(n-2,Math.floor(z));
+ const u=z-i;
+
+ const p0=waypoints[Math.max(0,i-1)];
+ const p1=waypoints[i];
+ const p2=waypoints[i+1];
+ const p3=waypoints[Math.min(n-1,i+2)];
+
+ function calc(k) {
+  return .5*(
+   2*p1[k]+
+   (-p0[k]+p2[k])*u+
+   (2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*u*u+
+   (-p0[k]+3*p1[k]-3*p2[k]+p3[k])*u*u*u
+  );
+ }
+
+ return [calc(0),calc(1)];
+}
+
+function getSamples(n=200) {
+ return Array.from({length:n+1},(_,i)=>interpolate(i/n));
+}
+
+function checkPath() {
+ const samples=getSamples();
+ const obstacles=levels[currentLevel].obstacles;
+
+ let collision=false;
+
+ for(const p of samples) {
+  for(const o of obstacles) {
+   if(Math.hypot((p[0]-o.x)*.95,p[1]-o.y)<o.r+.12) {
+    collision=true;
+   }
+  }
+ }
+
+ const end=waypoints[waypoints.length-1];
+
+ return {
+  collision,
+  valid:Math.abs(end[0]-10)<.1 &&
+        Math.abs(end[1]-targetHeight)<.6
+ };
+}
+
+// ==========================================
+// GRAPH EDITOR
+// ==========================================
+
+function drawGraph() {
+ gc.clearRect(0,0,850,330);
+ gc.fillStyle="#101e2e";
+ gc.fillRect(0,0,850,330);
+
+ gc.strokeStyle="rgba(180,210,255,.15)";
+ gc.lineWidth=1;
+
+ for(let x=0;x<=10;x++) {
+  gc.beginPath();
+  gc.moveTo(graphX(x),0);
+  gc.lineTo(graphX(x),330);
+  gc.stroke();
+ }
+
+ for(let y=-1;y<=6;y++) {
+  gc.beginPath();
+  gc.moveTo(0,graphY(y));
+  gc.lineTo(850,graphY(y));
+  gc.stroke();
+ }
+
+ gc.fillStyle="#b5c5d6";
+ gc.font="12px Arial";
+
+ for(let i=0;i<=10;i++)
+  gc.fillText(i,graphX(i)-3,310);
+
+ for(let i=-1;i<=6;i++)
+  gc.fillText(i,22,graphY(i)+4);
+
+ // Draw enemy defense areas
+ levels[currentLevel].obstacles.forEach(o=>{
+  gc.beginPath();
+  gc.arc(graphX(o.x),graphY(o.y),o.r*48,0,Math.PI*2);
+  gc.fillStyle="rgba(40,150,255,.2)";
+  gc.fill();
+  gc.strokeStyle="#55b9ff";
+  gc.lineWidth=2;
+  gc.stroke();
+ });
+
+ // Draw trajectory
+ const samples=getSamples();
+
+ gc.beginPath();
+ samples.forEach((p,i)=>{
+  const x=graphX(p[0]);
+  const y=graphY(p[1]);
+  if(i===0)gc.moveTo(x,y);
+  else gc.lineTo(x,y);
+ });
+
+ gc.strokeStyle="#ffdb6b";
+ gc.lineWidth=3;
+ gc.stroke();
+
+ // Draw points
+ waypoints.forEach((p,i)=>{
+  const x=graphX(p[0]);
+  const y=graphY(p[1]);
+
+  gc.beginPath();
+  gc.arc(x,y,9,0,Math.PI*2);
+  gc.fillStyle=i===0?"#4ce0aa":
+    i===waypoints.length-1?"#ff7867":"#ffce62";
+  gc.fill();
+
+  gc.strokeStyle="white";
+  gc.lineWidth=2;
+  gc.stroke();
+
+  gc.fillStyle="white";
+  gc.fillText(i===0?"START":i===waypoints.length-1?"TARGET":"P"+i,x+10,y-10);
+ });
+}
+
+function renderPoints() {
+ $("points").innerHTML="";
+
+ waypoints.forEach((p,i)=>{
+  const row=document.createElement("div");
+  row.className="points";
+
+  const x=document.createElement("input");
+  const y=document.createElement("input");
+  const del=document.createElement("button");
+
+  x.type=y.type="number";
+  x.step=y.step=".1";
+  x.value=p[0];
+  y.value=p[1];
+
+  x.disabled=y.disabled=i===0||i===waypoints.length-1;
+
+  function update() {
+   waypoints[i]=[
+    Math.max(0,Math.min(10,+x.value)),
+    Math.max(-1,Math.min(6,+y.value))
+   ];
+   drawGraph();
+   analyze();
+  }
+
+  x.onchange=update;
+  y.onchange=update;
+
+  del.textContent="×";
+  del.disabled=i===0||i===waypoints.length-1;
+
+  del.onclick=()=>{
+   waypoints.splice(i,1);
+   renderPoints();
+   drawGraph();
+   analyze();
+  };
+
+  row.append(x,y,del);
+  $("points").append(row);
+ });
+}
+
+function analyze() {
+ const a=checkPath();
+ const end=waypoints[waypoints.length-1];
+
+ $("analysis").textContent=
+  a.collision?"⚠ DEFENSE COLLISION":
+  a.valid?"✓ TARGET APPROACH ALIGNED":
+  "Adjust the final waypoint to reach the target.";
+
+ $("analysis").textContent+=" Endpoint: ("+
+  end[0].toFixed(1)+", "+end[1].toFixed(1)+")";
+}
+
+graph.addEventListener("pointerdown",e=>{
+ const r=graph.getBoundingClientRect();
+ const x=(e.clientX-r.left)*850/r.width;
+ const y=(e.clientY-r.top)*330/r.height;
+
+ let nearest=-1,dist=18;
+
+ waypoints.forEach((p,i)=>{
+  const d=Math.hypot(graphX(p[0])-x,graphY(p[1])-y);
+  if(d<dist){nearest=i;dist=d}
+ });
+
+ if(nearest>0 && nearest<waypoints.length-1) {
+  dragIndex=nearest;
+  graph.setPointerCapture(e.pointerId);
+ } else if(x>50 && x<800 && y>0 && y<330) {
+  if(waypoints.length<9) {
+   waypoints.splice(waypoints.length-1,0,[
+    +Math.max(.2,Math.min(9.8,(x-50)/75)).toFixed(1),
+    +Math.max(-.8,Math.min(5.8,(285-y)/48)).toFixed(1)
+   ]);
+   renderPoints();
+   drawGraph();
+   analyze();
+  }
+ }
+});
+
+graph.addEventListener("pointermove",e=>{
+ if(dragIndex<0)return;
+
+ const r=graph.getBoundingClientRect();
+ const x=(e.clientX-r.left)*850/r.width;
+ const y=(e.clientY-r.top)*330/r.height;
+
+ waypoints[dragIndex]=[
+  +Math.max(.2,Math.min(9.8,(x-50)/75)).toFixed(1),
+  +Math.max(-.8,Math.min(5.8,(285-y)/48)).toFixed(1)
+ ];
+
+ drawGraph();
+ analyze();
+});
+
+graph.addEventListener("pointerup",()=>{
+ if(dragIndex>=0) {
+  dragIndex=-1;
+  renderPoints();
+ }
+});
+
+// ==========================================
+// GRAPH CONTROLS
+// ==========================================
+
+$("add").onclick=()=>{
+ if(waypoints.length<9) {
+  const p=waypoints[waypoints.length-2];
+  waypoints.splice(waypoints.length-1,0,[Math.min(9,p[0]+1),p[1]]);
+  renderPoints();drawGraph();analyze();
+ }
+};
+
+$("remove").onclick=()=>{
+ if(waypoints.length>2)waypoints.splice(waypoints.length-2,1);
+ renderPoints();drawGraph();analyze();
+};
+
+$("resetPath").onclick=()=>{
+ waypoints=[[0,0],[3,2],[7,3],[10,3.5]];
+ renderPoints();drawGraph();analyze();
+};
+
+$("parabola").onclick=()=>{
+ waypoints=[[0,0],[3,4.5],[7,4.5],[10,3.5]];
+ $("curve").value="smooth";
+ renderPoints();drawGraph();analyze();
+};
+
+$("straight").onclick=()=>{
+ waypoints=[[0,0],[10,3.5]];
+ $("curve").value="linear";
+ renderPoints();drawGraph();analyze();
+};
+
+$("auto").onclick=()=>{
+ const obs=levels[currentLevel].obstacles;
+ waypoints=[[0,0]];
+
+ obs.forEach(o=>{
+  waypoints.push([o.x-1,o.y+o.r+1]);
+  waypoints.push([o.x+1,o.y+o.r+1]);
+ });
+
+ waypoints.push([10,3.5]);
+ waypoints=waypoints.map(p=>[
+  Math.max(0,Math.min(10,p[0])),
+  Math.max(-1,Math.min(6,p[1]))
+ ]);
+
+ $("curve").value="smooth";
+ renderPoints();drawGraph();analyze();
+};
+
+$("curve").onchange=()=>{
+ drawGraph();analyze();
+};
+
+// ==========================================
+// LEVEL SYSTEM
+// ==========================================
+
+function loadLevel(i) {
+ currentLevel=i;
+ hp=100;
+ ammo=levels[i].ammo;
+ projectile=null;
+ particles=[];
+ victory=false;
+
+ $("level").textContent=(i+1)+"/5";
+ $("hp").textContent="100%";
+ $("ammo").textContent="AMMO: "+ammo;
+ $("mission").textContent="LEVEL "+(i+1)+": "+levels[i].name;
+ $("description").textContent=levels[i].description;
+ $("status").textContent="AWAITING FLIGHT PLAN";
+ $("feedback").textContent="Plot your trajectory, commander.";
+ $("fire").disabled=false;
+
+ $("defenses").textContent=
+  levels[i].obstacles.length?
+  levels[i].obstacles.map(o=>o.type+" at ("+o.x+", "+o.y+")").join(" | "):
+  "No defensive systems detected.";
+
+ renderLevelButtons();
+
+ waypoints=[[0,0],[3,2],[7,3],[10,3.5]];
+ renderPoints();
+ drawGraph();
+}
+
+function renderLevelButtons() {
+ $("levels").innerHTML="";
+
+ levels.forEach((l,i)=>{
+  const b=document.createElement("button");
+  b.textContent="LEVEL "+(i+1);
+  b.disabled=i>=unlocked;
+  if(i===currentLevel)b.className="primary";
+  b.onclick=()=>loadLevel(i);
+  $("levels").append(b);
+ });
+}
+
+// ==========================================
+// PROJECTILE LAUNCH
+// ==========================================
+
+function launch() {
+ if(projectile||victory||ammo<=0)return;
+
+ const a=checkPath();
+
+ if(!a.valid) {
+  $("feedback").textContent="INVALID TARGET. Reach X=10, Y=3.5.";
+  return;
+ }
+
+ if(a.collision) {
+  $("feedback").textContent="DEFENSE COLLISION. Reroute your projectile.";
+  return;
+ }
+
+ ammo--;
+ $("ammo").textContent="AMMO: "+ammo;
+ $("fire").disabled=true;
+
+ projectile={t:0};
+
+ $("status").textContent="PROJECTILE ACTIVE";
+ $("feedback").textContent="Projectile launched! Following programmed trajectory.";
+}
+
+$("fire").onclick=launch;
+
+// ==========================================
+// ANIMATION AND BATTLEFIELD
+// ==========================================
+
+function polygon(points,color) {
+ bc.beginPath();
+ points.forEach((p,i)=>i?bc.lineTo(...p):bc.moveTo(...p));
+ bc.closePath();
+ bc.fillStyle=color;
+ bc.fill();
+}
+
+function drawLine(x1,y1,x2,y2,color,width) {
+ bc.beginPath();
+ bc.moveTo(x1,y1);
+ bc.lineTo(x2,y2);
+ bc.strokeStyle=color;
+ bc.lineWidth=width;
+ bc.stroke();
+}
+
+function explosion(x,y) {
+ for(let i=0;i<22;i++) {
+  const a=Math.random()*Math.PI*2;
+  const s=1+Math.random()*5;
+
+  particles.push({
+   x,y,vx:Math.cos(a)*s,
+   vy:Math.sin(a)*s,
+   life:1
+  });
+ }
+}
+
+function drawBattlefield() {
+ animationTime+=.016;
+
+ bc.clearRect(0,0,900,440);
+
+ const sky=bc.createLinearGradient(0,0,0,330);
+ sky.addColorStop(0,"#142b49");
+ sky.addColorStop(1,"#77798b");
+
+ bc.fillStyle=sky;
+ bc.fillRect(0,0,900,440);
+
+ bc.fillStyle="#f7c77c";
+ bc.beginPath();
+ bc.arc(725,90,34,0,Math.PI*2);
+ bc.fill();
+
+ polygon([
+  [0,275],[100,185],[230,260],
+  [370,155],[520,270],[700,180],
+  [900,270],[900,440],[0,440]
+ ],"#354755");
+
+ bc.fillStyle="#63523d";
+ bc.fillRect(0,320,900,120);
+
+ // Ground grid
+ for(let i=0;i<9;i++) {
+  drawLine(0,325+i*i*1.7,900,325+i*i*1.7,
+   "rgba(255,255,255,.08)",1);
+ }
+
+ // Tank
+ bc.fillStyle="#172a30";
+ bc.beginPath();
+ bc.ellipse(105,371,105,22,0,0,Math.PI*2);
+ bc.fill();
+
+ bc.fillStyle="#526a66";
+ bc.beginPath();
+ bc.roundRect(30,335,160,40,15);
+ bc.fill();
+
+ for(let i=0;i<8;i++) {
+  bc.beginPath();
+  bc.arc(43+i*18,364,10,0,Math.PI*2);
+  bc.fillStyle="#9ba9a0";
+  bc.fill();
+ }
+
+ polygon([[32,337],[65,303],[155,303],[190,337]],"#476b5b");
+ polygon([[69,305],[94,277],[153,277],[174,305]],"#78977b");
+
+ bc.fillStyle="#9ebaa0";
+ bc.beginPath();
+ bc.ellipse(119,296,34,15,0,0,Math.PI*2);
+ bc.fill();
+
+ drawLine(125,290,266,265,"#a9baab",12);
+
+ // Enemy bunker
+ bc.fillStyle="#19232d";
+ bc.beginPath();
+ bc.ellipse(790,375,94,18,0,0,Math.PI*2);
+ bc.fill();
+
+ polygon([
+  [700,352],[700,285],[736,249],
+  [841,249],[876,285],[876,352]
+ ],"#536a73");
+
+ polygon([[700,285],[736,249],[841,249],[876,285]],"#91a6a9");
+
+ bc.fillStyle="#263f4a";
+ bc.fillRect(723,290,130,55);
+
+ bc.fillStyle="#f36b55";
+ bc.fillRect(744,301,85,40);
+
+ bc.fillStyle="white";
+ bc.font="bold 13px Arial";
+ bc.fillText("ENEMY FORTRESS",720,227);
+
+ // Health bar
+ bc.fillStyle="#172631";
+ bc.fillRect(713,234,150,9);
+ bc.fillStyle="#ff645b";
+ bc.fillRect(713,234,150*hp/100,9);
+
+ // Enemy defenses
+ levels[currentLevel].obstacles.forEach(o=>{
+  const x=screenX(o.x);
+  const y=350-o.y*44;
+  const r=o.r*43;
+
+  bc.beginPath();
+  bc.arc(x,y,r,0,Math.PI*2);
+  bc.fillStyle=o.type==="SHIELD"?
+   "rgba(45,160,255,.17)":"rgba(244,89,60,.2)";
+  bc.fill();
+
+  bc.strokeStyle=o.type==="SHIELD"?"#55b9ff":"#ff795e";
+  bc.lineWidth=3;
+  bc.stroke();
+
+  if(o.type==="TURRET") {
+   bc.fillStyle="#c76a53";
+   bc.fillRect(x-18,y-14,36,28);
+  }
+ });
+
+ // Planned route
+ if(!projectile) {
+  const samples=getSamples();
+  bc.beginPath();
+
+  samples.forEach((p,i)=>{
+   if(i===0)bc.moveTo(screenX(p[0]),screenY(p[1]));
+   else bc.lineTo(screenX(p[0]),screenY(p[1]));
+  });
+
+  bc.strokeStyle="#ffdb6b";
+  bc.lineWidth=3;
+  bc.setLineDash([7,6]);
+  bc.stroke();
+  bc.setLineDash([]);
+ }
+
+ // Active projectile
+ if(projectile) {
+  projectile.t=Math.min(1,projectile.t+.0048);
+
+  const p=interpolate(projectile.t);
+  const x=screenX(p[0]);
+  const y=screenY(p[1]);
+
+  const trail=getSamples(180).slice(
+   Math.max(0,Math.floor(projectile.t*180)-18),
+   Math.floor(projectile.t*180)+1
+  );
+
+  bc.beginPath();
+  trail.forEach((q,i)=>{
+   if(i===0)bc.moveTo(screenX(q[0]),screenY(q[1]));
+   else bc.lineTo(screenX(q[0]),screenY(q[1]));
+  });
+
+  bc.strokeStyle="#ffeb9a";
+  bc.lineWidth=4;
+  bc.stroke();
+
+  const glow=bc.createRadialGradient(x,y,1,x,y,22);
+  glow.addColorStop(0,"white");
+  glow.addColorStop(.3,"#ffd66b");
+  glow.addColorStop(1,"rgba(255,100,0,0)");
+
+  bc.fillStyle=glow;
+  bc.beginPath();
+  bc.arc(x,y,22,0,Math.PI*2);
+  bc.fill();
+
+  if(projectile.t>=1) {
+   hp=Math.max(0,hp-50);
+   score+=100+currentLevel*50;
+
+   explosion(790,310);
+
+   $("hp").textContent=hp+"%";
+   $("score").textContent=score;
+   $("status").textContent="DIRECT HIT";
+
+   projectile=null;
+
+   if(hp<=0) {
+    victory=true;
+    unlocked=Math.max(unlocked,Math.min(5,currentLevel+2));
+
+    $("feedback").textContent=
+     "FORTRESS DESTROYED! NEXT LEVEL UNLOCKED!";
+
+    $("status").textContent="MISSION COMPLETE";
+    $("fire").disabled=true;
+    renderLevelButtons();
+   } else {
+    $("feedback").textContent=
+     "DIRECT HIT! Enemy armor damaged. One more hit required.";
+
+    $("fire").disabled=ammo<=0;
+   }
+  }
+ }
+
+ // Explosion particles
+ particles.forEach(p=>{
+  p.x+=p.vx;
+  p.y+=p.vy;
+  p.vy+=.09;
+  p.life-=.018;
+
+  bc.globalAlpha=Math.max(0,p.life);
+  bc.fillStyle="#ff9b54";
+  bc.beginPath();
+  bc.arc(p.x,p.y,4,0,Math.PI*2);
+  bc.fill();
+ });
+
+ bc.globalAlpha=1;
+ particles=particles.filter(p=>p.life>0);
+
+ if(victory) {
+  bc.fillStyle="rgba(0,0,0,.7)";
+  bc.fillRect(0,0,900,440);
+
+  bc.fillStyle="#8cffc3";
+  bc.font="bold 38px Arial";
+  bc.textAlign="center";
+  bc.fillText("FORTRESS DESTROYED",450,205);
+
+  bc.fillStyle="white";
+  bc.font="18px Arial";
+  bc.fillText("MISSION "+(currentLevel+1)+" COMPLETE",450,240);
+  bc.textAlign="left";
+ }
+
+ bc.fillStyle="rgba(255,255,255,.8)";
+ bc.font="12px Arial";
+ bc.fillText("TITAN X-90 // LIVE TRAJECTORY CONTROL",18,23);
+
+ requestAnimationFrame(drawBattlefield);
+}
+
+// ==========================================
+// START GAME
+// ==========================================
+
+loadLevel(0);
+drawBattlefield();
+
+</script>
+</body>
+</html>
