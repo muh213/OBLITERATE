@@ -1,886 +1,218 @@
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bunker Breaker 3D - Trajectory Warfare</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bunker Breaker 3D · Algebra II Command Deck</title>
+<meta name="claude:search" content="A 3D tank game for Algebra II students. Set a linear, quadratic, cubic or sine equation with sliders and watch the shell follow the graph past shields to hit an enemy bunker. Includes 15 levels, cavalry cars, kamikaze drones, auto machine guns, an upgrade shop and a math repair garage. Similar to Worms or Scorched Earth.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
-* { box-sizing:border-box; }
-body {
-  margin:0; padding:20px;
-  background:#101827;color:white;
-  font-family:Arial,sans-serif;
-}
-main {max-width:950px;margin:auto}
-h1 {color:#67d5ff}
-.panel {
-  background:#1c2a3d;
-  border:1px solid #35475d;
-  border-radius:12px;
-  padding:15px;margin:12px 0;
-}
-.stats {
-  display:grid;grid-template-columns:repeat(3,1fr);
-  gap:10px;
-}
-.stat {background:#26374d;padding:12px;border-radius:8px}
-canvas {
-  width:100%;height:auto;
-  background:#111e30;border-radius:10px;
-  display:block;touch-action:none;
-}
-button,input,select {
-  padding:10px;border-radius:7px;
-  border:1px solid #50637a;
-  background:#26374d;color:white;
-}
-button {cursor:pointer}
-button:hover {background:#365477}
-button:disabled {opacity:.4;cursor:not-allowed}
-.primary {background:#176bd0;border-color:#176bd0}
-.controls {display:flex;gap:8px;flex-wrap:wrap}
-.controls button {flex:1}
-.points {display:grid;grid-template-columns:1fr 1fr auto;gap:7px;margin:7px 0}
-.points input {width:100%;min-width:0}
-.small {color:#aabbd0;font-size:13px}
-@media(max-width:500px) {
- body {padding:8px}
- .stats {gap:5px}
- .stat {padding:8px}
-}
-</style>
-</head>
-<body>
+:root{color-scheme:dark;--bg:#0a1220;--p:#13233a;--p2:#1d3654;--ln:#2d4a69;--ink:#eaf2fb;--mu:#9bb0c8;--cy:#55d6e8;--gr:#a7e36b;--go:#f5c96a;--rd:#ff7b7b;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){color-scheme:light;--bg:#e9eff6;--p:#fff;--p2:#e1eaf4;--ln:#b6c7da;--ink:#14212f;--mu:#4a6078;--cy:#0a7f93;--gr:#2f7d1c;--go:#8f6200;--rd:#c23a3a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--ln)}
+h1{font-size:18px;margin:0;letter-spacing:.08em}h1 span{color:var(--cy)}.sub,.small{color:var(--mu);font-size:12px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}.stat{background:var(--p2);padding:5px 10px;border:1px solid var(--ln);border-radius:8px}.stat b{color:var(--gr)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:12px;padding:12px;max-width:1500px;margin:auto}
+.col{display:grid;gap:12px;align-content:start;min-width:0}
+.panel{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:10px;min-width:0}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin:0 0 8px;color:var(--cy)}
+button,select{background:var(--p2);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:7px 10px;font:inherit}
+button{cursor:pointer;font-weight:650}button:hover{border-color:var(--cy)}button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:#17647a;color:#fff;border-color:#37b9cf}button.ok{background:#2f5a2a;color:#fff;border-color:#83bd59}
+input[type=text]{background:var(--p2);color:var(--ink);border:1px solid var(--ln);border-radius:8px;padding:8px;font:inherit;width:100%}
+.tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.stage{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#09131f}
+.stage canvas{width:100%;height:100%;display:block}
+.hud{position:absolute;left:8px;right:8px;top:8px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.bar{flex:1;min-width:110px;background:#000b;border-radius:6px;padding:3px 7px;font-size:11px;color:#fff;font-weight:700}.bar i{display:block;height:6px;border-radius:3px;margin-top:2px}
+#banner{position:absolute;inset:0;display:none;place-items:center;align-content:center;text-align:center;font-size:clamp(20px,5vw,42px);font-weight:800;color:#fff;background:#000a}
+#banner small{font-size:clamp(12px,2vw,16px);font-weight:500}
+#graph{width:100%;display:block;border-radius:8px;border:1px solid var(--ln);background:#091522}
+.sl{display:grid;grid-template-columns:92px 1fr 56px;gap:8px;align-items:center;margin-top:5px}.sl input{width:100%}
+.eq{font:700 17px ui-monospace,Consolas,monospace;color:var(--go);margin:6px 0}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}.ctl label{display:grid;gap:3px;color:var(--mu);font-size:12px}
+.levels{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}.levels button{padding:6px 0;font-size:12px}.levels .act{outline:2px solid var(--cy)}.levels .done{background:#2f5a2a;color:#fff}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:var(--p2);border:1px solid var(--ln);border-radius:8px;padding:8px}.tile b{display:block;color:var(--cy)}
+.q{font-size:20px;font-weight:800;color:var(--go);margin:6px 0}
+#log{height:120px;overflow:auto;font-size:12px;background:var(--p2);padding:8px;border-radius:8px;border:1px solid var(--ln)}
+hr{border:0;border-top:1px solid var(--ln);margin:10px 0}
+@media(max-width:900px){main{grid-template-columns:1fr}.levels{grid-template-columns:repeat(8,1fr)}}
+</style></head><body>
+<header><div><h1>BUNKER BREAKER <span>3D</span></h1><div class="sub">ALGEBRA II COMMAND DECK · graph · fire · repair · upgrade</div></div>
+<div class="stats"><div class="stat">LEVEL <b id="lv"></b></div><div class="stat">HULL <b id="hu"></b></div><div class="stat">CREDITS <b id="cr"></b></div><div class="stat">SCORE <b id="sc"></b></div></div></header>
 <main>
-<h1>🚀 BUNKER BREAKER 3D</h1>
-<p>Trajectory Warfare | TITAN X-90</p>
-
-<div class="stats">
- <div class="stat">LEVEL<h2 id="level">1 / 5</h2></div>
- <div class="stat">BUNKER HP<h2 id="hp">100%</h2></div>
- <div class="stat">SCORE<h2 id="score">0</h2></div>
+<div class="col">
+<section class="panel"><h2>01 · Battlefield</h2>
+<div class="stage" id="stage"><div class="hud"><div class="bar" style="color:#ff9a9a">
+<span id="bkT"></span><i id="bkB" style="background:#ff6b6b"></i></div><div class="bar" style="color:#b9f08a"><span id="huT"></span><i id="huB" style="background:#8fd65a"></i></div><div class="bar"><span id="amT"></span></div></div><div id="banner"></div></div>
+<div class="tb"><button class="pri" id="fire">FIRE</button><button id="auto">AUTO-PLAN</button><button id="restart">RESTART MISSION</button><span class="small" id="brief"></span></div></section>
+<section class="panel"><h2>02 · Trajectory plotter</h2>
+<div class="ctl"><label>Your projectile (sets the equation type)<select id="ammo"><option value="linear">Laser slug · linear</option><option value="quad" selected>Standard shell · quadratic</option><option value="cubic">Arc-bender · cubic (+25% dmg)</option><option value="sine">Pulse round · sinusoidal (breaks shields)</option></select></label>
+<label>Cavalry ammunition (risk / reward)<select id="cavAmmo"><option value="std">Standard · x1 credits</option><option value="ap">Armor-piercing · x1.5 credits</option><option value="burst">Burst · x1.25 credits</option></select></label>
+<label>Defensive MG mode<select id="defMode"><option value="auto">Auto tracking</option><option value="burst">Burst</option><option value="precision">Precision</option><option value="sweep">Sweeping fire</option></select></label></div>
+<div class="eq" id="eq"></div><div id="sliders"></div>
+<canvas id="graph" width="680" height="420" style="margin-top:8px"></canvas>
+<div class="small" id="gstat" style="margin-top:4px"></div></section>
+<section class="panel"><h2>03 · Missions</h2><div class="levels" id="levels"></div></section>
 </div>
-
-<div class="panel">
- <h3 id="mission">LEVEL 1: FIRST CONTACT</h3>
- <p id="description" class="small">
- Learn to guide your projectile toward the enemy bunker.
- </p>
- <canvas id="battle" width="900" height="440"></canvas>
- <p id="status" class="small">AWAITING FLIGHT PLAN</p>
- <p id="ammo">AMMO: 5</p>
-</div>
-
-<div class="panel">
-<h3>MISSION SELECT</h3>
-<div class="controls" id="levels"></div>
-</div>
-
-<div class="panel">
-<h3>FLIGHT PATH GRAPH</h3>
-<p class="small">
-X = horizontal distance. Y = altitude.
-Click to add points. Drag points to change your projectile's trajectory.
-</p>
-
-<canvas id="graph" width="850" height="330"></canvas>
-
-<h3>Trajectory Settings</h3>
-<select id="curve">
-<option value="smooth">Smooth spline</option>
-<option value="quadratic">Quadratic curve</option>
-<option value="linear">Linear segments</option>
-</select>
-
-<h3>Waypoint Coordinates</h3>
-<div id="points"></div>
-
-<div class="controls">
-<button id="add">+ Add Point</button>
-<button id="remove">Remove Last</button>
-<button id="resetPath">Reset Path</button>
-</div>
-
-<div class="controls" style="margin-top:10px">
-<button id="parabola">Parabolic Preset</button>
-<button id="straight">Straight Preset</button>
-<button id="auto">Auto Plan</button>
-</div>
-
-<div class="panel">
-<strong>FLIGHT ANALYSIS</strong>
-<p id="analysis">Ready for calculations.</p>
-</div>
-
-<button id="fire" class="primary" style="width:100%;font-size:17px">
-🚀 LAUNCH PROJECTILE
-</button>
-
-<p id="feedback" class="small">Commander, plot your trajectory.</p>
-</div>
-
-<div class="panel">
-<h3>ENEMY DEFENSES</h3>
-<div id="defenses" class="small"></div>
-</div>
+<aside class="col"><section class="panel"><h2>04 · Tank bay</h2>
+<div class="tiles"><div class="tile"><b id="t1"></b><span class="small">Enemy cavalry cars</span></div><div class="tile"><b id="t2"></b><span class="small">Kamikaze drones</span></div></div>
+<hr><h2>Upgrade shop</h2><div class="tb" style="margin-top:0"><button data-up="gun">+ Cannon (60)</button><button data-up="armor">+ Armor (45)</button><button data-up="def">+ Defense MG (55)</button><button data-up="ammo">+ Ammo pack (25)</button></div>
+<div class="small" id="upInfo" style="margin-top:6px"></div>
+<hr><h2>Repair garage</h2><div class="small">Light damage: arithmetic (+8%). Heavy damage (hull under 60%): linear equations (+20%).</div>
+<div class="tile" style="margin-top:8px"><div class="small" id="mType"></div><div class="q" id="mQ"></div><input type="text" id="mA" inputmode="decimal" placeholder="Your answer">
+<div class="tb"><button class="ok" id="mCheck">SOLVE &amp; REPAIR</button><button id="mNew">NEW QUESTION</button></div><div class="small" id="mFb" style="margin-top:5px"></div></div>
+<hr><h2>Telemetry</h2><div id="log"></div></section></aside>
 </main>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ==========================================
-// GAME CONFIGURATION
-// ==========================================
-
-const levels = [
- {
-  name:"FIRST CONTACT", difficulty:"EASY",
-  description:"Learn the basics. No defensive obstacles.",
-  hp:100,ammo:5,obstacles:[]
- },
- {
-  name:"ENERGY WALL",difficulty:"NORMAL",
-  description:"Curve over or under an energy shield.",
-  hp:100,ammo:5,
-  obstacles:[{x:6,y:3.1,r:1.15,type:"SHIELD"}]
- },
- {
-  name:"TURRET ALLEY",difficulty:"NORMAL",
-  description:"Navigate around two automated turrets.",
-  hp:100,ammo:6,
-  obstacles:[
-   {x:4.2,y:2.5,r:.85,type:"TURRET"},
-   {x:7,y:4.6,r:.8,type:"TURRET"}
-  ]
- },
- {
-  name:"FORTRESS SHIELD",difficulty:"HARD",
-  description:"Multiple energy barriers surround the fortress.",
-  hp:100,ammo:7,
-  obstacles:[
-   {x:4,y:3.5,r:1,type:"SHIELD"},
-   {x:7,y:2.3,r:1,type:"SHIELD"}
-  ]
- },
- {
-  name:"THE IMPOSSIBLE ARC",difficulty:"EXPERT",
-  description:"Navigate overlapping enemy defenses.",
-  hp:100,ammo:8,
-  obstacles:[
-   {x:3.3,y:2.6,r:.85,type:"TURRET"},
-   {x:5.8,y:4.5,r:.95,type:"SHIELD"},
-   {x:8,y:2.4,r:.8,type:"TURRET"}
-  ]
- }
-];
-
-// ==========================================
-// GAME STATE
-// ==========================================
-
-const $ = id => document.getElementById(id);
-const battle=$("battle"), bc=battle.getContext("2d");
-const graph=$("graph"), gc=graph.getContext("2d");
-
-let currentLevel=0;
-let unlocked=1;
-let hp=100;
-let ammo=5;
-let score=0;
-let hits=0;
-let projectile=null;
-let particles=[];
-let victory=false;
-let dragIndex=-1;
-let animationTime=0;
-
-let waypoints=[
- [0,0],[3,2],[7,3],[10,3.5]
-];
-
-const targetHeight=3.5;
-
-const screenX=x=>120+x*66;
-const screenY=y=>350-y*44;
-
-const graphX=x=>50+x*75;
-const graphY=y=>285-y*48;
-
-// ==========================================
-// TRAJECTORY MATHEMATICS
-// ==========================================
-
-function interpolate(t) {
- const n=waypoints.length;
- if(n<2) return [0,0];
-
- const mode=$("curve").value;
-
- if(mode==="linear") {
-  const z=t*(n-1);
-  const i=Math.min(n-2,Math.floor(z));
-  const u=z-i;
-  return [
-   waypoints[i][0]*(1-u)+waypoints[i+1][0]*u,
-   waypoints[i][1]*(1-u)+waypoints[i+1][1]*u
-  ];
- }
-
- if(mode==="quadratic" && n===3) {
-  const a=waypoints[0];
-  const b=waypoints[1];
-  const c=waypoints[2];
-
-  return [
-   (1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0],
-   (1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]
-  ];
- }
-
- // Catmull-Rom smooth spline
- const z=t*(n-1);
- const i=Math.min(n-2,Math.floor(z));
- const u=z-i;
-
- const p0=waypoints[Math.max(0,i-1)];
- const p1=waypoints[i];
- const p2=waypoints[i+1];
- const p3=waypoints[Math.min(n-1,i+2)];
-
- function calc(k) {
-  return .5*(
-   2*p1[k]+
-   (-p0[k]+p2[k])*u+
-   (2*p0[k]-5*p1[k]+4*p2[k]-p3[k])*u*u+
-   (-p0[k]+3*p1[k]-3*p2[k]+p3[k])*u*u*u
-  );
- }
-
- return [calc(0),calc(1)];
-}
-
-function getSamples(n=200) {
- return Array.from({length:n+1},(_,i)=>interpolate(i/n));
-}
-
-function checkPath() {
- const samples=getSamples();
- const obstacles=levels[currentLevel].obstacles;
-
- let collision=false;
-
- for(const p of samples) {
-  for(const o of obstacles) {
-   if(Math.hypot((p[0]-o.x)*.95,p[1]-o.y)<o.r+.12) {
-    collision=true;
-   }
-  }
- }
-
- const end=waypoints[waypoints.length-1];
-
- return {
-  collision,
-  valid:Math.abs(end[0]-10)<.1 &&
-        Math.abs(end[1]-targetHeight)<.6
- };
-}
-
-// ==========================================
-// GRAPH EDITOR
-// ==========================================
-
-function drawGraph() {
- gc.clearRect(0,0,850,330);
- gc.fillStyle="#101e2e";
- gc.fillRect(0,0,850,330);
-
- gc.strokeStyle="rgba(180,210,255,.15)";
- gc.lineWidth=1;
-
- for(let x=0;x<=10;x++) {
-  gc.beginPath();
-  gc.moveTo(graphX(x),0);
-  gc.lineTo(graphX(x),330);
-  gc.stroke();
- }
-
- for(let y=-1;y<=6;y++) {
-  gc.beginPath();
-  gc.moveTo(0,graphY(y));
-  gc.lineTo(850,graphY(y));
-  gc.stroke();
- }
-
- gc.fillStyle="#b5c5d6";
- gc.font="12px Arial";
-
- for(let i=0;i<=10;i++)
-  gc.fillText(i,graphX(i)-3,310);
-
- for(let i=-1;i<=6;i++)
-  gc.fillText(i,22,graphY(i)+4);
-
- // Draw enemy defense areas
- levels[currentLevel].obstacles.forEach(o=>{
-  gc.beginPath();
-  gc.arc(graphX(o.x),graphY(o.y),o.r*48,0,Math.PI*2);
-  gc.fillStyle="rgba(40,150,255,.2)";
-  gc.fill();
-  gc.strokeStyle="#55b9ff";
-  gc.lineWidth=2;
-  gc.stroke();
- });
-
- // Draw trajectory
- const samples=getSamples();
-
- gc.beginPath();
- samples.forEach((p,i)=>{
-  const x=graphX(p[0]);
-  const y=graphY(p[1]);
-  if(i===0)gc.moveTo(x,y);
-  else gc.lineTo(x,y);
- });
-
- gc.strokeStyle="#ffdb6b";
- gc.lineWidth=3;
- gc.stroke();
-
- // Draw points
- waypoints.forEach((p,i)=>{
-  const x=graphX(p[0]);
-  const y=graphY(p[1]);
-
-  gc.beginPath();
-  gc.arc(x,y,9,0,Math.PI*2);
-  gc.fillStyle=i===0?"#4ce0aa":
-    i===waypoints.length-1?"#ff7867":"#ffce62";
-  gc.fill();
-
-  gc.strokeStyle="white";
-  gc.lineWidth=2;
-  gc.stroke();
-
-  gc.fillStyle="white";
-  gc.fillText(i===0?"START":i===waypoints.length-1?"TARGET":"P"+i,x+10,y-10);
- });
-}
-
-function renderPoints() {
- $("points").innerHTML="";
-
- waypoints.forEach((p,i)=>{
-  const row=document.createElement("div");
-  row.className="points";
-
-  const x=document.createElement("input");
-  const y=document.createElement("input");
-  const del=document.createElement("button");
-
-  x.type=y.type="number";
-  x.step=y.step=".1";
-  x.value=p[0];
-  y.value=p[1];
-
-  x.disabled=y.disabled=i===0||i===waypoints.length-1;
-
-  function update() {
-   waypoints[i]=[
-    Math.max(0,Math.min(10,+x.value)),
-    Math.max(-1,Math.min(6,+y.value))
-   ];
-   drawGraph();
-   analyze();
-  }
-
-  x.onchange=update;
-  y.onchange=update;
-
-  del.textContent="×";
-  del.disabled=i===0||i===waypoints.length-1;
-
-  del.onclick=()=>{
-   waypoints.splice(i,1);
-   renderPoints();
-   drawGraph();
-   analyze();
-  };
-
-  row.append(x,y,del);
-  $("points").append(row);
- });
-}
-
-function analyze() {
- const a=checkPath();
- const end=waypoints[waypoints.length-1];
-
- $("analysis").textContent=
-  a.collision?"⚠ DEFENSE COLLISION":
-  a.valid?"✓ TARGET APPROACH ALIGNED":
-  "Adjust the final waypoint to reach the target.";
-
- $("analysis").textContent+=" Endpoint: ("+
-  end[0].toFixed(1)+", "+end[1].toFixed(1)+")";
-}
-
-graph.addEventListener("pointerdown",e=>{
- const r=graph.getBoundingClientRect();
- const x=(e.clientX-r.left)*850/r.width;
- const y=(e.clientY-r.top)*330/r.height;
-
- let nearest=-1,dist=18;
-
- waypoints.forEach((p,i)=>{
-  const d=Math.hypot(graphX(p[0])-x,graphY(p[1])-y);
-  if(d<dist){nearest=i;dist=d}
- });
-
- if(nearest>0 && nearest<waypoints.length-1) {
-  dragIndex=nearest;
-  graph.setPointerCapture(e.pointerId);
- } else if(x>50 && x<800 && y>0 && y<330) {
-  if(waypoints.length<9) {
-   waypoints.splice(waypoints.length-1,0,[
-    +Math.max(.2,Math.min(9.8,(x-50)/75)).toFixed(1),
-    +Math.max(-.8,Math.min(5.8,(285-y)/48)).toFixed(1)
-   ]);
-   renderPoints();
-   drawGraph();
-   analyze();
-  }
- }
-});
-
-graph.addEventListener("pointermove",e=>{
- if(dragIndex<0)return;
-
- const r=graph.getBoundingClientRect();
- const x=(e.clientX-r.left)*850/r.width;
- const y=(e.clientY-r.top)*330/r.height;
-
- waypoints[dragIndex]=[
-  +Math.max(.2,Math.min(9.8,(x-50)/75)).toFixed(1),
-  +Math.max(-.8,Math.min(5.8,(285-y)/48)).toFixed(1)
- ];
-
- drawGraph();
- analyze();
-});
-
-graph.addEventListener("pointerup",()=>{
- if(dragIndex>=0) {
-  dragIndex=-1;
-  renderPoints();
- }
-});
-
-// ==========================================
-// GRAPH CONTROLS
-// ==========================================
-
-$("add").onclick=()=>{
- if(waypoints.length<9) {
-  const p=waypoints[waypoints.length-2];
-  waypoints.splice(waypoints.length-1,0,[Math.min(9,p[0]+1),p[1]]);
-  renderPoints();drawGraph();analyze();
- }
-};
-
-$("remove").onclick=()=>{
- if(waypoints.length>2)waypoints.splice(waypoints.length-2,1);
- renderPoints();drawGraph();analyze();
-};
-
-$("resetPath").onclick=()=>{
- waypoints=[[0,0],[3,2],[7,3],[10,3.5]];
- renderPoints();drawGraph();analyze();
-};
-
-$("parabola").onclick=()=>{
- waypoints=[[0,0],[3,4.5],[7,4.5],[10,3.5]];
- $("curve").value="smooth";
- renderPoints();drawGraph();analyze();
-};
-
-$("straight").onclick=()=>{
- waypoints=[[0,0],[10,3.5]];
- $("curve").value="linear";
- renderPoints();drawGraph();analyze();
-};
-
-$("auto").onclick=()=>{
- const obs=levels[currentLevel].obstacles;
- waypoints=[[0,0]];
-
- obs.forEach(o=>{
-  waypoints.push([o.x-1,o.y+o.r+1]);
-  waypoints.push([o.x+1,o.y+o.r+1]);
- });
-
- waypoints.push([10,3.5]);
- waypoints=waypoints.map(p=>[
-  Math.max(0,Math.min(10,p[0])),
-  Math.max(-1,Math.min(6,p[1]))
- ]);
-
- $("curve").value="smooth";
- renderPoints();drawGraph();analyze();
-};
-
-$("curve").onchange=()=>{
- drawGraph();analyze();
-};
-
-// ==========================================
-// LEVEL SYSTEM
-// ==========================================
-
-function loadLevel(i) {
- currentLevel=i;
- hp=100;
- ammo=levels[i].ammo;
- projectile=null;
- particles=[];
- victory=false;
-
- $("level").textContent=(i+1)+"/5";
- $("hp").textContent="100%";
- $("ammo").textContent="AMMO: "+ammo;
- $("mission").textContent="LEVEL "+(i+1)+": "+levels[i].name;
- $("description").textContent=levels[i].description;
- $("status").textContent="AWAITING FLIGHT PLAN";
- $("feedback").textContent="Plot your trajectory, commander.";
- $("fire").disabled=false;
-
- $("defenses").textContent=
-  levels[i].obstacles.length?
-  levels[i].obstacles.map(o=>o.type+" at ("+o.x+", "+o.y+")").join(" | "):
-  "No defensive systems detected.";
-
- renderLevelButtons();
-
- waypoints=[[0,0],[3,2],[7,3],[10,3.5]];
- renderPoints();
- drawGraph();
-}
-
-function renderLevelButtons() {
- $("levels").innerHTML="";
-
- levels.forEach((l,i)=>{
-  const b=document.createElement("button");
-  b.textContent="LEVEL "+(i+1);
-  b.disabled=i>=unlocked;
-  if(i===currentLevel)b.className="primary";
-  b.onclick=()=>loadLevel(i);
-  $("levels").append(b);
- });
-}
-
-// ==========================================
-// PROJECTILE LAUNCH
-// ==========================================
-
-function launch() {
- if(projectile||victory||ammo<=0)return;
-
- const a=checkPath();
-
- if(!a.valid) {
-  $("feedback").textContent="INVALID TARGET. Reach X=10, Y=3.5.";
-  return;
- }
-
- if(a.collision) {
-  $("feedback").textContent="DEFENSE COLLISION. Reroute your projectile.";
-  return;
- }
-
- ammo--;
- $("ammo").textContent="AMMO: "+ammo;
- $("fire").disabled=true;
-
- projectile={t:0};
-
- $("status").textContent="PROJECTILE ACTIVE";
- $("feedback").textContent="Projectile launched! Following programmed trajectory.";
-}
-
-$("fire").onclick=launch;
-
-// ==========================================
-// ANIMATION AND BATTLEFIELD
-// ==========================================
-
-function polygon(points,color) {
- bc.beginPath();
- points.forEach((p,i)=>i?bc.lineTo(...p):bc.moveTo(...p));
- bc.closePath();
- bc.fillStyle=color;
- bc.fill();
-}
-
-function drawLine(x1,y1,x2,y2,color,width) {
- bc.beginPath();
- bc.moveTo(x1,y1);
- bc.lineTo(x2,y2);
- bc.strokeStyle=color;
- bc.lineWidth=width;
- bc.stroke();
-}
-
-function explosion(x,y) {
- for(let i=0;i<22;i++) {
-  const a=Math.random()*Math.PI*2;
-  const s=1+Math.random()*5;
-
-  particles.push({
-   x,y,vx:Math.cos(a)*s,
-   vy:Math.sin(a)*s,
-   life:1
-  });
- }
-}
-
-function drawBattlefield() {
- animationTime+=.016;
-
- bc.clearRect(0,0,900,440);
-
- const sky=bc.createLinearGradient(0,0,0,330);
- sky.addColorStop(0,"#142b49");
- sky.addColorStop(1,"#77798b");
-
- bc.fillStyle=sky;
- bc.fillRect(0,0,900,440);
-
- bc.fillStyle="#f7c77c";
- bc.beginPath();
- bc.arc(725,90,34,0,Math.PI*2);
- bc.fill();
-
- polygon([
-  [0,275],[100,185],[230,260],
-  [370,155],[520,270],[700,180],
-  [900,270],[900,440],[0,440]
- ],"#354755");
-
- bc.fillStyle="#63523d";
- bc.fillRect(0,320,900,120);
-
- // Ground grid
- for(let i=0;i<9;i++) {
-  drawLine(0,325+i*i*1.7,900,325+i*i*1.7,
-   "rgba(255,255,255,.08)",1);
- }
-
- // Tank
- bc.fillStyle="#172a30";
- bc.beginPath();
- bc.ellipse(105,371,105,22,0,0,Math.PI*2);
- bc.fill();
-
- bc.fillStyle="#526a66";
- bc.beginPath();
- bc.roundRect(30,335,160,40,15);
- bc.fill();
-
- for(let i=0;i<8;i++) {
-  bc.beginPath();
-  bc.arc(43+i*18,364,10,0,Math.PI*2);
-  bc.fillStyle="#9ba9a0";
-  bc.fill();
- }
-
- polygon([[32,337],[65,303],[155,303],[190,337]],"#476b5b");
- polygon([[69,305],[94,277],[153,277],[174,305]],"#78977b");
-
- bc.fillStyle="#9ebaa0";
- bc.beginPath();
- bc.ellipse(119,296,34,15,0,0,Math.PI*2);
- bc.fill();
-
- drawLine(125,290,266,265,"#a9baab",12);
-
- // Enemy bunker
- bc.fillStyle="#19232d";
- bc.beginPath();
- bc.ellipse(790,375,94,18,0,0,Math.PI*2);
- bc.fill();
-
- polygon([
-  [700,352],[700,285],[736,249],
-  [841,249],[876,285],[876,352]
- ],"#536a73");
-
- polygon([[700,285],[736,249],[841,249],[876,285]],"#91a6a9");
-
- bc.fillStyle="#263f4a";
- bc.fillRect(723,290,130,55);
-
- bc.fillStyle="#f36b55";
- bc.fillRect(744,301,85,40);
-
- bc.fillStyle="white";
- bc.font="bold 13px Arial";
- bc.fillText("ENEMY FORTRESS",720,227);
-
- // Health bar
- bc.fillStyle="#172631";
- bc.fillRect(713,234,150,9);
- bc.fillStyle="#ff645b";
- bc.fillRect(713,234,150*hp/100,9);
-
- // Enemy defenses
- levels[currentLevel].obstacles.forEach(o=>{
-  const x=screenX(o.x);
-  const y=350-o.y*44;
-  const r=o.r*43;
-
-  bc.beginPath();
-  bc.arc(x,y,r,0,Math.PI*2);
-  bc.fillStyle=o.type==="SHIELD"?
-   "rgba(45,160,255,.17)":"rgba(244,89,60,.2)";
-  bc.fill();
-
-  bc.strokeStyle=o.type==="SHIELD"?"#55b9ff":"#ff795e";
-  bc.lineWidth=3;
-  bc.stroke();
-
-  if(o.type==="TURRET") {
-   bc.fillStyle="#c76a53";
-   bc.fillRect(x-18,y-14,36,28);
-  }
- });
-
- // Planned route
- if(!projectile) {
-  const samples=getSamples();
-  bc.beginPath();
-
-  samples.forEach((p,i)=>{
-   if(i===0)bc.moveTo(screenX(p[0]),screenY(p[1]));
-   else bc.lineTo(screenX(p[0]),screenY(p[1]));
-  });
-
-  bc.strokeStyle="#ffdb6b";
-  bc.lineWidth=3;
-  bc.setLineDash([7,6]);
-  bc.stroke();
-  bc.setLineDash([]);
- }
-
- // Active projectile
- if(projectile) {
-  projectile.t=Math.min(1,projectile.t+.0048);
-
-  const p=interpolate(projectile.t);
-  const x=screenX(p[0]);
-  const y=screenY(p[1]);
-
-  const trail=getSamples(180).slice(
-   Math.max(0,Math.floor(projectile.t*180)-18),
-   Math.floor(projectile.t*180)+1
-  );
-
-  bc.beginPath();
-  trail.forEach((q,i)=>{
-   if(i===0)bc.moveTo(screenX(q[0]),screenY(q[1]));
-   else bc.lineTo(screenX(q[0]),screenY(q[1]));
-  });
-
-  bc.strokeStyle="#ffeb9a";
-  bc.lineWidth=4;
-  bc.stroke();
-
-  const glow=bc.createRadialGradient(x,y,1,x,y,22);
-  glow.addColorStop(0,"white");
-  glow.addColorStop(.3,"#ffd66b");
-  glow.addColorStop(1,"rgba(255,100,0,0)");
-
-  bc.fillStyle=glow;
-  bc.beginPath();
-  bc.arc(x,y,22,0,Math.PI*2);
-  bc.fill();
-
-  if(projectile.t>=1) {
-   hp=Math.max(0,hp-50);
-   score+=100+currentLevel*50;
-
-   explosion(790,310);
-
-   $("hp").textContent=hp+"%";
-   $("score").textContent=score;
-   $("status").textContent="DIRECT HIT";
-
-   projectile=null;
-
-   if(hp<=0) {
-    victory=true;
-    unlocked=Math.max(unlocked,Math.min(5,currentLevel+2));
-
-    $("feedback").textContent=
-     "FORTRESS DESTROYED! NEXT LEVEL UNLOCKED!";
-
-    $("status").textContent="MISSION COMPLETE";
-    $("fire").disabled=true;
-    renderLevelButtons();
-   } else {
-    $("feedback").textContent=
-     "DIRECT HIT! Enemy armor damaged. One more hit required.";
-
-    $("fire").disabled=ammo<=0;
-   }
-  }
- }
-
- // Explosion particles
- particles.forEach(p=>{
-  p.x+=p.vx;
-  p.y+=p.vy;
-  p.vy+=.09;
-  p.life-=.018;
-
-  bc.globalAlpha=Math.max(0,p.life);
-  bc.fillStyle="#ff9b54";
-  bc.beginPath();
-  bc.arc(p.x,p.y,4,0,Math.PI*2);
-  bc.fill();
- });
-
- bc.globalAlpha=1;
- particles=particles.filter(p=>p.life>0);
-
- if(victory) {
-  bc.fillStyle="rgba(0,0,0,.7)";
-  bc.fillRect(0,0,900,440);
-
-  bc.fillStyle="#8cffc3";
-  bc.font="bold 38px Arial";
-  bc.textAlign="center";
-  bc.fillText("FORTRESS DESTROYED",450,205);
-
-  bc.fillStyle="white";
-  bc.font="18px Arial";
-  bc.fillText("MISSION "+(currentLevel+1)+" COMPLETE",450,240);
-  bc.textAlign="left";
- }
-
- bc.fillStyle="rgba(255,255,255,.8)";
- bc.font="12px Arial";
- bc.fillText("TITAN X-90 // LIVE TRAJECTORY CONTROL",18,23);
-
- requestAnimationFrame(drawBattlefield);
-}
-
-// ==========================================
-// START GAME
-// ==========================================
-
-loadLevel(0);
-drawBattlefield();
-
-</script>
-</body>
-</html>
+(()=>{
+const $=i=>document.getElementById(i),T=THREE,R=Math.random,t2=v=>v.toFixed(2),S2=v=>(v<0?'− ':'+ ')+Math.abs(v).toFixed(2);
+const TY={
+linear:{f:(p,x)=>1+p[0]*x,eq:p=>`y = ${t2(p[0])}x + 1`,s:[['m (slope)',-.5,1.5,.01,.2]],dm:1,sb:1,c:0x7cffb0},
+quad:{f:(p,x)=>1+p[0]*x*x+p[1]*x,eq:p=>`y = ${t2(p[0])}x² ${S2(p[1])}x + 1`,s:[['a (curve)',-.4,.2,.01,-.06],['b (launch)',-1,4,.05,.8]],dm:1,sb:1,c:0xffd86b},
+cubic:{f:(p,x)=>1+p[0]*x**3+p[1]*x*x+p[2]*x,eq:p=>`y = ${p[0].toFixed(3)}x³ ${S2(p[1])}x² ${S2(p[2])}x + 1`,s:[['c (bend)',-.05,.05,.002,0],['a (curve)',-.4,.2,.01,-.06],['b (launch)',-1,4,.05,.8]],dm:1.25,sb:1,c:0xff8a5c},
+sine:{f:(p,x)=>1+p[0]*x+p[1]*Math.sin(p[2]*x),eq:p=>`y = ${t2(p[0])}x ${S2(p[1])}sin(${t2(p[2])}x) + 1`,s:[['m (slope)',-.5,1.5,.01,.2],['A (wave)',0,2,.05,.5],['k (freq)',.3,3,.05,1.2]],dm:.8,sb:2,c:0xb58cff}};
+const CAV={std:{d:3,cd:1.4,ap:0,m:1},ap:{d:5,cd:1.7,ap:1,m:1.5},burst:{d:2,cd:.7,ap:0,m:1.25}};
+const LV=[['Open range',[],0,0,'A clean first shot. Aim the graph at the bunker.'],
+['Shield practice',[[6,3,.7]],0,0,'A shield blocks the straight line. Bend your graph over it.'],
+['Two sentries',[[4,2.2,.6],[8,4,.6]],0,0,'Thread the needle between two shields.'],
+['Low road',[[6.5,1.6,.7]],1,0,'Cavalry arrives. Go over the low shield.'],
+['Cavalry patrol',[[5.5,3,.6]],2,0,'Cars attack from both sides. Your MG handles them.'],
+['Split defense',[[3.8,3.8,.55],[8,2,.55]],1,0,'Try a cubic arc-bender.'],
+['Crossfire',[[5,4.5,.6],[9,3,.6]],2,0,'Buy armor. Cavalry pressure is rising.'],
+['Pulse corridor',[[4,2.4,.5],[7,4.2,.5],[10,2.2,.5]],2,0,'A sine wave can weave through staggered shields.'],
+['Drone warning',[[6,3,.6]],1,2,'Kamikaze drones! Your defensive MG fires automatically.'],
+['Drone screen',[[4.2,4,.55],[8,2.2,.55]],2,3,'Fire modes unlocked: burst, precision, sweep.'],
+['Armored approach',[[3.5,3,.5],[7,4.4,.5],[10,2,.5]],3,3,'Pick cavalry ammo and an MG mode wisely.'],
+['Curved approach',[[5.5,2.4,.7],[9,4.4,.55]],2,4,'Curve around the big shield.'],
+['Crossfire valley',[[4,4.5,.5],[7.5,2,.55],[10,4,.5]],3,4,'Everything attacks at once.'],
+['Defense grid',[[3.3,2.8,.5],[6,4.8,.5],[8,2.8,.5],[10.3,4.2,.45]],3,5,'Four shields. Plan carefully.'],
+['Bunker breaker',[[3.2,4.2,.5],[5.5,2.4,.5],[8,4.5,.5],[10.2,2.4,.45]],4,6,'Final assault.']];
+const S={level:0,hull:100,credits:120,score:0,ammo:0,bunker:100,unlocked:1,done:new Set(),up:{gun:1,armor:0,def:1,ammo:0},shields:[],shots:[],cavs:[],drones:[],parts:[],tr:[],t:0,flash:0,shake:0,mgCd:0,ended:false,tok:0};
+const log=m=>{const l=$('log');l.innerHTML+=`<div>› ${m}</div>`;while(l.children.length>40)l.firstChild.remove();l.scrollTop=l.scrollHeight};
+const type=()=>$('ammo').value,SS=()=>TY[type()].s;
+// ---------- sliders ----------
+$('sliders').innerHTML=[0,1,2].map(i=>`<div class="sl" id="r${i}"><span id="l${i}" class="small"></span><input type="range" id="s${i}"><b id="v${i}" class="small"></b></div>`).join('');
+const params=()=>SS().map((_,i)=>+$('s'+i).value);
+function setType(){SS().forEach(()=>0);for(let i=0;i<3;i++){const d=SS()[i];$('r'+i).style.display=d?'':'none';if(d){$('l'+i).textContent=d[0];const s=$('s'+i);s.min=d[1];s.max=d[2];s.step=d[3];s.value=d[4]}}refresh()}
+// ---------- trace ----------
+function trace(p=params(),ty=type()){const f=TY[ty].f,pts=[];for(let x=0;x<=12.0001;x+=.03){const y=f(p,x);pts.push([x,y]);if(y<0)return{pts,k:'ground'};for(const s of S.shields)if(Math.hypot(x-s.x,y-s.y)<s.r+.1)return{pts,k:'shield',s}}
+const y=pts[pts.length-1][1];return{pts,k:y<=4.2?'bunker':'over'}}
+// ---------- 2D graph ----------
+const gc=$('graph'),g=gc.getContext('2d'),GH=420,gx=x=>40+x*46,gy=y=>GH-34-(y+1)*46;
+function graph(){const r=trace();g.clearRect(0,0,680,GH);g.fillStyle='#091522';g.fillRect(0,0,680,GH);
+g.fillStyle='#3a2f22';g.fillRect(gx(0),gy(0),gx(13)-gx(0),gy(-1)-gy(0));
+g.strokeStyle='#1f3a52';g.lineWidth=1;g.fillStyle='#9bb0c8';g.font='10px system-ui';
+for(let x=0;x<=13;x++){g.beginPath();g.moveTo(gx(x),gy(7));g.lineTo(gx(x),gy(-1));g.stroke();g.fillText(x,gx(x)-3,GH-18)}
+for(let y=-1;y<=7;y++){g.beginPath();g.moveTo(gx(0),gy(y));g.lineTo(gx(13),gy(y));g.stroke();g.fillText(y,18,gy(y)+3)}
+g.strokeStyle='#cfe3f7';g.lineWidth=2;g.beginPath();g.moveTo(gx(0),gy(7));g.lineTo(gx(0),gy(-1));g.moveTo(gx(0),gy(0));g.lineTo(gx(13),gy(0));g.stroke();
+g.fillStyle='#8a979c';g.fillRect(gx(12),gy(4.2),gx(13)-gx(12),gy(0)-gy(4.2));g.fillStyle='#fff';g.fillText('BUNKER',gx(12)+4,gy(2));
+S.shields.forEach(s=>{g.fillStyle=s.hp<2?'#e8c15a33':'#55e0f533';g.strokeStyle='#55e0f5';g.beginPath();g.arc(gx(s.x),gy(s.y),s.r*46,0,7);g.fill();g.stroke()});
+const ok=r.k==='bunker';g.strokeStyle=ok?'#6ee3ba':'#ff7777';g.lineWidth=3;g.beginPath();r.pts.forEach((p,i)=>i?g.lineTo(gx(p[0]),gy(p[1])):g.moveTo(gx(p[0]),gy(p[1])));g.stroke();
+const e=r.pts[r.pts.length-1];g.fillStyle=ok?'#a7e36b':'#ff7777';g.beginPath();g.arc(gx(e[0]),gy(e[1]),5,0,7);g.fill();g.fillStyle='#a7e36b';g.beginPath();g.arc(gx(0),gy(1),5,0,7);g.fill();
+$('gstat').textContent={bunker:'✔ This path hits the bunker.',shield:'✖ Blocked by a shield.',ground:'✖ Shell lands in the dirt before the bunker.',over:'✖ Shell sails over the bunker (needs y ≤ 4.2 at x = 12).'}[r.k]+`  y(12) = ${t2(e[1])}`;return r}
+// ---------- three.js scene ----------
+const wrap=$('stage'),rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.shadowMap.enabled=true;wrap.prepend(rd.domElement);
+const scene=new T.Scene();scene.background=new T.Color(0x9cc7e6);scene.fog=new T.Fog(0x9cc7e6,28,70);
+const cam=new T.PerspectiveCamera(45,16/9,.1,200);
+function rs(){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w)return;rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}new ResizeObserver(rs).observe(wrap);
+scene.add(new T.HemisphereLight(0xdcefff,0x3d5a3a,.85));const sun=new T.DirectionalLight(0xfff0d0,1.1);sun.position.set(8,16,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-18,right:18,top:14,bottom:-10});scene.add(sun);
+const M=(c,o)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:.15},o));
+function B(w,h,d,c,x,y,z,par){const m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;par.add(m);return m}
+function C(rt,rb,h,c,x,y,z,par,rz,rx){const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,14),M(c));m.position.set(x,y,z);m.rotation.z=rz||0;m.rotation.x=rx||0;m.castShadow=true;par.add(m);return m}
+const gnd=new T.Mesh(new T.PlaneGeometry(120,50),M(0x5f8f4e,{roughness:1}));gnd.rotation.x=-Math.PI/2;gnd.position.set(6,0,-8);gnd.receiveShadow=true;scene.add(gnd);
+const lane=new T.Mesh(new T.PlaneGeometry(30,5),M(0x8a7455,{roughness:1}));lane.rotation.x=-Math.PI/2;lane.position.set(6,.01,0);lane.receiveShadow=true;scene.add(lane);
+const grid=new T.GridHelper(30,30,0xffffff,0xffffff);grid.position.set(6,.03,0);grid.material.transparent=true;grid.material.opacity=.13;scene.add(grid);
+for(let i=0;i<7;i++){const h=new T.Mesh(new T.ConeGeometry(6+R()*4,6+R()*5,6),M(0x5b7f62,{roughness:1}));h.position.set(-8+i*6.5,3,-26);scene.add(h)}
+for(let i=0;i<18;i++){const x=-6+R()*26,z=-7-R()*9;C(.18,.22,1,0x5a3f2a,x,.5,z,scene);const l=new T.Mesh(new T.ConeGeometry(.9,2.6,7),M(0x2f6b3a));l.position.set(x,2,z);l.castShadow=true;scene.add(l)}
+// tank
+const tank=new T.Group();tank.position.set(-1.6,0,0);scene.add(tank);
+[.62,-.62].forEach(z=>{B(2.3,.35,.5,0x2a3330,0,.3,z,tank);for(let i=0;i<5;i++)C(.22,.22,.56,0x1b221f,-.9+i*.45,.25,z,tank,0,Math.PI/2)});
+B(2,.5,1.3,0x5f7d4e,0,.75,0,tank);B(1.1,.4,.95,0x6f8f5a,.35,1.15,0,tank);
+const barrel=new T.Group();barrel.position.set(-1,1,0);scene.add(barrel);C(.09,.11,1,0x39463a,.5,0,0,barrel,-Math.PI/2);C(.14,.14,.14,0x2a342b,1,0,0,barrel,-Math.PI/2);
+const mg=new T.Group();mg.rotation.order='YZX';mg.position.set(-2.1,1.5,0);scene.add(mg);B(.3,.2,.3,0x333a3a,0,0,0,mg);C(.04,.04,.7,0x111,.35,0,0,mg,-Math.PI/2);
+// bunker
+const bk=[];bk.push(B(3,3.8,5.5,0x86949a,13.5,1.9,0,scene),B(3.4,.4,6,0x6e7c82,13.5,4,0,scene),B(.2,.5,3,0x15202a,11.98,2.9,0,scene),B(.2,1.6,1,0x1a2630,11.98,.8,1.8,scene));
+for(let z=-2.4;z<=2.4;z+=.8)C(.3,.3,1,0xb09a6a,11.5,.3,z,scene,0,Math.PI/2);
+C(.03,.03,2,0x444,14,5.2,0,scene);B(.7,.4,.05,0xd23c3c,14.35,5.8,0,scene);
+// shield & preview
+const prev=new T.Line(new T.BufferGeometry(),new T.LineDashedMaterial({color:0x6ee3ba,dashSize:.25,gapSize:.15}));scene.add(prev);
+function mkShield(s){const gp=new T.Group();gp.position.set(s.x,s.y,0);const sp=new T.SphereGeometry(s.r,24,16);gp.add(new T.Mesh(sp,new T.MeshBasicMaterial({color:0x55e0f5,transparent:true,opacity:.22,depthWrite:false})),new T.Mesh(sp,new T.MeshBasicMaterial({color:0xaaf5ff,wireframe:true,transparent:true,opacity:.5})));scene.add(gp);s.mesh=gp}
+function mkCav(i){const gp=new T.Group(),side=i%2?-1:1;B(1.3,.35,.7,0xc9a84f,0,.45,0,gp);B(.55,.3,.5,0x8c7442,-.15,.78,0,gp);B(.1,.1,.1,0xd23c3c,.4,.4,.36,gp);C(.04,.04,.6,0x222,.55,.85,0,gp,-Math.PI/2);[[-.45,.3],[.45,.3],[-.45,-.3],[.45,-.3]].forEach(p=>C(.2,.2,.14,0x111,p[0],.22,p[1]*1.3,gp,0,Math.PI/2));
+const x0=-2.5+Math.floor(i/2)*1.8+R();gp.position.set(x0,0,side*(10+i*1.3));gp.rotation.y=side>0?Math.PI/2:-Math.PI/2;scene.add(gp);S.cavs.push({g:gp,side,x0,hp:14,cd:1+R()*.8,arr:0})}
+function mkDrone(i){const gp=new T.Group();gp.add(new T.Mesh(new T.SphereGeometry(.28,12,10),M(0xe05a56,{emissive:0x551111})));const rot=[];[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(p=>{const r=B(.5,.03,.1,0x222,p[0]*.35,.12,p[1]*.35,gp);rot.push(r)});gp.position.set(1+R()*8,7.5,R()*4-2);gp.visible=false;scene.add(gp);S.drones.push({g:gp,hp:3,delay:1+i*2.4,on:0,rot})}
+// ---------- effects ----------
+const sg=new T.SphereGeometry(1,6,6);
+function ex(pos,col,n,sz,spd=3.5,life=.7){for(let i=0;i<n;i++){const m=new T.Mesh(sg,new T.MeshBasicMaterial({color:col,transparent:true}));m.scale.setScalar(sz*(.6+R()*.8));m.position.copy(pos);scene.add(m);S.parts.push({m,v:new T.Vector3((R()-.5)*spd,R()*spd*.8,(R()-.5)*spd),l:life,L:life})}}
+function tracer(a,b,c){const l=new T.Line(new T.BufferGeometry().setFromPoints([a.clone(),b.clone()]),new T.LineBasicMaterial({color:c}));l.life=.07;scene.add(l);S.tr.push(l)}
+function clearAll(){[...S.shields,...S.cavs,...S.drones].forEach(o=>scene.remove(o.mesh||o.g));S.shots.forEach(s=>scene.remove(s.m));S.parts.forEach(p=>scene.remove(p.m));Object.assign(S,{shields:[],cavs:[],drones:[],shots:[],parts:[]})}
+// ---------- game ----------
+function banner(a,b){const e=$('banner');e.innerHTML=`<div>${a}<br><small>${b||''}</small></div>`;e.style.display='grid'}
+function damage(n,ig){const d=ig?n:Math.max(1,n-S.up.armor*.8);S.hull=Math.max(0,S.hull-d);S.shake=.25;
+if(S.hull<=0&&!S.ended){S.ended=true;const tk=S.tok;banner('TANK DISABLED','Towed to the garage (−20 credits).');setTimeout(()=>{if(tk!==S.tok)return;S.hull=35;S.credits=Math.max(0,S.credits-20);setupLevel()},2200)}}
+function kill(o){const dr=!!o.rot;ex(o.g.position,dr?0xff8844:0xffcc55,16,.16,5);scene.remove(o.g);(dr?S.drones:S.cavs).splice((dr?S.drones:S.cavs).indexOf(o),1);S.score+=dr?10:20;if(!dr)S.credits+=8}
+function impact(s){const e=s.pts[s.pts.length-1],P=new T.Vector3(e[0],e[1],0),k=s.k,tp=TY[s.ty];
+if(k==='bunker'){const d=Math.round((40+S.up.gun*15)*tp.dm);S.bunker-=d;S.flash=1;S.shake=.5;S.score+=25;ex(P,0xffaa33,30,.2,6,.9);log(`Direct hit! Bunker takes ${d} damage.`);
+if(S.bunker<=0&&!S.ended){S.ended=true;const tk=S.tok,L=S.level,gain=Math.round((40+L*6)*CAV[$('cavAmmo').value].m);banner('MISSION CLEARED',`+${gain} credits`);setTimeout(()=>{if(tk!==S.tok)return;S.done.add(L);S.score+=100+L*20;S.credits+=gain;S.unlocked=Math.max(S.unlocked,Math.min(15,L+2));
+if(L<14){S.level++;setupLevel()}else{banner('CAMPAIGN COMPLETE','All 15 missions cleared!');levels()}},2200)}}
+else if(k==='shield'){s.sh.hp-=tp.sb;ex(P,0x66e8ff,18,.1,4);log(s.sh.hp<=0?'Shield destroyed.':'Shield absorbed the shot.');if(s.sh.hp<=0){scene.remove(s.sh.mesh);S.shields=S.shields.filter(q=>q!==s.sh)}}
+else{ex(P,0x8a6a40,14,.14,3);log(k==='ground'?'Shell hit the ground. Check your equation.':'Overshot the bunker. Lower the arc.')}
+refresh()}
+function fire(){if(S.ended||S.ammo<=0)return;const r=trace(),ty=type();S.ammo--;const m=new T.Mesh(new T.SphereGeometry(.14,12,10),new T.MeshBasicMaterial({color:TY[ty].c}));scene.add(m);S.shots.push({pts:r.pts,k:r.k,sh:r.s,i:0,m,ty,col:TY[ty].c});ex(new T.Vector3(0,1,0),0xffe9a0,8,.1,3,.3);S.shake=.15;log(`Fired ${ty} round: ${TY[ty].eq(params())}`)}
+function refresh(){const r=graph(),p=params(),ty=TY[type()];SS().forEach((_,i)=>$('v'+i).textContent=(+$('s'+i).value).toFixed(3).replace(/0$/,''));$('eq').textContent=ty.eq(p);
+prev.geometry.dispose();prev.geometry=new T.BufferGeometry().setFromPoints(r.pts.filter((_,i)=>i%2===0).map(q=>new T.Vector3(q[0],q[1],0)));prev.computeLineDistances();prev.material.color.set(r.k==='bunker'?0x6ee3ba:0xff7777);
+barrel.rotation.z=Math.max(-1,Math.min(1.2,Math.atan((ty.f(p,.2)-ty.f(p,0))/.2)));hud()}
+function auto(){const ty=type(),ss=SS();const N=ss.map(([,mn,mx,st])=>{const stp=st*Math.ceil((mx-mn)/st/16),a=[];for(let v=mn;v<=mx+1e-9;v+=stp)a.push(+v.toFixed(4));return a});let best=null,bs=9e9;
+for(const a of N[0])for(const b of N[1]||[0])for(const c of N[2]||[0]){const p=[a,b,c].slice(0,ss.length),r=trace(p,ty);if(r.k!=='bunker')continue;let cl=9;r.pts.forEach(q=>S.shields.forEach(s=>{cl=Math.min(cl,Math.hypot(q[0]-s.x,q[1]-s.y)-s.r)}));const sc=Math.abs(r.pts[r.pts.length-1][1]-2)-Math.min(cl,.6)*3;if(sc<bs){bs=sc;best=p}}
+if(best){best.forEach((v,i)=>$('s'+i).value=v);refresh();log('Auto-plan found a clear path.')}else log('No clear path with this equation type. Try another projectile.')}
+// ---------- loop ----------
+const tpos=new T.Vector3(-1.6,.9,0),mgp=new T.Vector3(-2.1,1.5,0);
+function mgStep(dt){const m=$('defMode').value;S.mgCd-=dt;const dr=S.drones.filter(d=>d.on),pool=(dr.length?dr:S.cavs).filter(o=>o.g.position.distanceTo(mgp)<16);if(!pool.length)return;
+pool.sort((a,b)=>a.g.position.distanceTo(mgp)-b.g.position.distanceTo(mgp));const q=pool[0].g.position;mg.rotation.y=Math.atan2(-(q.z-mgp.z),q.x-mgp.x);mg.rotation.z=Math.atan2(q.y-mgp.y,Math.hypot(q.x-mgp.x,q.z-mgp.z));
+if(S.mgCd>0)return;const d=1+.4*(S.up.def-1);let h=[[pool[0],d]],cd=.35;
+if(m==='burst'){h=[[pool[0],4*d]];cd=1.1}else if(m==='precision'){h=[[pool[0],3.2*d]];cd=.9}else if(m==='sweep'){h=pool.filter(o=>o.g.position.distanceTo(mgp)<10).map(o=>[o,1.2*d]);cd=.8}
+S.mgCd=cd*Math.pow(.9,S.up.def-1);h.forEach(([o,v])=>{tracer(mgp,o.g.position.clone().add(new T.Vector3(0,.5,0)),0xffee88);o.hp-=v;if(o.hp<=0)kill(o)})}
+function update(dt){
+if(S.flash>0){S.flash=Math.max(0,S.flash-dt*2.5);bk.forEach(m=>m.material.emissive.setRGB(S.flash,S.flash*.15,0))}
+S.shields.forEach((s,i)=>{s.mesh.scale.setScalar(1+Math.sin(S.t*3+i)*.03);s.mesh.rotation.y+=dt*.6});
+S.shots.forEach(s=>{s.i+=dt*370;const n=s.pts.length-1;if(s.i>=n){impact(s);s.dead=1}else{const p=s.pts[s.i|0];s.m.position.set(p[0],p[1],0);ex(s.m.position,s.col,1,.07,0,.35)}});
+S.shots=S.shots.filter(s=>{if(s.dead)scene.remove(s.m);return!s.dead});
+if(!S.ended){
+S.cavs.forEach(c=>{const tz=c.side*3.3;if(Math.abs(c.g.position.z)>Math.abs(tz)+.05)c.g.position.z-=c.side*2.6*dt;else{c.arr=1;c.g.position.x=c.x0+Math.sin(S.t*.8+c.x0)*.9}
+if(c.arr){c.cd-=dt;if(c.cd<=0){const a=CAV[$('cavAmmo').value];c.cd=a.cd;const o=c.g.position.clone();o.y=.85;tracer(o,tpos.clone().add(new T.Vector3(R()-.5,R()*.4,0)),a.ap?0xff5533:0xffdd66);ex(o,0xffe9a0,2,.07,2,.15);damage(a.d,a.ap)}}});
+S.drones.forEach(d=>{if(!d.on){d.delay-=dt;if(d.delay<=0){d.on=1;d.g.visible=true}return}const p=d.g.position,dir=tpos.clone().add(new T.Vector3(0,.5,0)).sub(p),L=dir.length();d.rot.forEach(r=>r.rotation.y+=dt*40);
+if(L<1){damage(10);ex(p,0xff8844,20,.2,6);log('Kamikaze drone hit the tank!');scene.remove(d.g);S.drones.splice(S.drones.indexOf(d),1);return}
+p.addScaledVector(dir.normalize(),(1.4+S.level*.06)*dt);p.y+=Math.sin(S.t*4+d.delay)*.01});
+mgStep(dt);
+if(S.ammo<=0&&!S.shots.length&&S.bunker>0){S.ended=true;banner('OUT OF AMMO','Buy an ammo pack or restart the mission.')}}
+S.parts.forEach(p=>{p.l-=dt;p.m.position.addScaledVector(p.v,dt);p.v.y-=6*dt;p.m.material.opacity=Math.max(0,p.l/p.L);p.m.scale.multiplyScalar(.99)});
+S.parts=S.parts.filter(p=>{if(p.l<=0){scene.remove(p.m);p.m.material.dispose()}return p.l>0});
+S.tr=S.tr.filter(l=>{l.life-=dt;if(l.life<=0){scene.remove(l);l.geometry.dispose();l.material.dispose()}return l.life>0});
+S.shake*=.9}
+let last=performance.now(),fr=0;function loop(n){const dt=Math.min(.05,(n-last)/1e3);last=n;S.t+=dt;update(dt);
+cam.position.set(5.4+Math.sin(S.t*.3)*.6+(R()-.5)*S.shake,4.8+Math.sin(S.t*.4)*.15+(R()-.5)*S.shake,14.5);cam.lookAt(5.4,2.3,0);rd.render(scene,cam);if(++fr%6===0)hud();requestAnimationFrame(loop)}
+// ---------- UI ----------
+function hud(){$('lv').textContent=`${S.level+1} / 15`;$('hu').textContent=Math.round(S.hull)+'%';$('cr').textContent=S.credits;$('sc').textContent=S.score;
+$('bkT').textContent=`BUNKER ${Math.max(0,Math.round(S.bunker))} HP`;$('bkB').style.width=Math.max(0,S.bunker)+'%';$('huT').textContent=`HULL ${Math.round(S.hull)}%`;$('huB').style.width=S.hull+'%';$('amT').textContent=`AMMO ${S.ammo}`;
+$('t1').textContent=`CAVALRY ${S.cavs.length}`;$('t2').textContent=`DRONES ${S.drones.length}`;$('brief').textContent=`Mission ${S.level+1}: ${LV[S.level][0]} · ${LV[S.level][4]}`;
+$('upInfo').textContent=`Cannon Lv ${S.up.gun} · Armor Lv ${S.up.armor} · Defense MG Lv ${S.up.def} · Ammo packs ${S.up.ammo}`}
+function levels(){$('levels').innerHTML=LV.map((_,i)=>`<button class="${i===S.level?'act':''} ${S.done.has(i)?'done':''}" ${i>=S.unlocked?'disabled':''} data-l="${i}">${i+1}</button>`).join('');$('levels').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.level=+b.dataset.l;setupLevel()})}
+function setupLevel(){S.tok++;clearAll();const L=LV[S.level];S.bunker=100;S.ammo=6+2*S.up.ammo;S.ended=false;S.mgCd=0;$('banner').style.display='none';
+S.shields=L[1].map(a=>{const s={x:a[0],y:a[1],r:a[2],hp:2};mkShield(s);return s});for(let i=0;i<L[2];i++)mkCav(i);for(let i=0;i<L[3];i++)mkDrone(i);
+const dm=$('defMode');dm.disabled=S.level<9;if(S.level<9)dm.value='auto';levels();refresh();log(`Mission ${S.level+1} loaded: ${L[0]}.`)}
+// math
+let mth={a:0};function mk(){const hv=S.hull<60&&$('mType').dataset.m!=='x',ri=n=>2+Math.floor(R()*n);let q,ans,t;
+if(S.hull<60){const a=ri(8),x=ri(9),b=1+ri(10),sg=R()<.5?1:-1;ans=x;q=`Solve for x:  ${a}x ${sg>0?'+':'−'} ${b} = ${a*x+sg*b}`;t='LINEAR EQUATION · +20% hull'}
+else{const c=R(),a=ri(14)+3,b=ri(9);if(c<.25){ans=a+b;q=`${a} + ${b} = ?`;t='ADDITION'}else if(c<.5){ans=a-b;q=`${a} − ${b} = ?`;t='SUBTRACTION'}else if(c<.75){ans=b*ri(9);q=`${b} × ${ans/b} = ?`;t='MULTIPLICATION'}else{const d=ri(8);ans=ri(9);q=`${d*ans} ÷ ${d} = ?`;t='DIVISION'}t+=' · +8% hull'}
+mth.a=ans;$('mQ').textContent=q;$('mType').textContent=t;$('mA').value='';$('mFb').textContent='Answer to repair your hull.'}
+$('mCheck').onclick=()=>{const raw=$('mA').value.trim(),v=Number(raw);if(!raw||!isFinite(v)){$('mFb').textContent='Enter a number first.';return}
+if(Math.abs(v-mth.a)<.001){const r=S.hull<60?20:8;S.hull=Math.min(100,S.hull+r);$('mFb').textContent=`Correct! +${r}% hull.`;log(`Repair drill passed: +${r}% hull.`);hud();mk()}else $('mFb').textContent='Not quite. Try again or get a new question.'};
+$('mNew').onclick=mk;
+document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const k=b.dataset.up,c={gun:60,armor:45,def:55,ammo:25}[k],mx={gun:6,armor:6,def:6,ammo:5}[k];if(S.up[k]>=mx+(k==='gun'||k==='def'?0:0)&&k!=='gun'&&k!=='def'||S.up[k]>=mx){log('Already maxed.');return}
+if(S.credits<c){log('Not enough credits.');return}S.credits-=c;S.up[k]++;if(k==='ammo')S.ammo+=2;log(`Purchased ${k} upgrade.`);hud()});
+$('fire').onclick=fire;$('auto').onclick=auto;$('restart').onclick=setupLevel;$('ammo').onchange=setType;
+['s0','s1','s2'].forEach(i=>$(i).oninput=refresh);
+$('cavAmmo').onchange=()=>log('Cavalry ammunition changed.');$('defMode').onchange=()=>log(`Defensive MG mode: ${$('defMode').value}.`);
+addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();fire()}});
+setType();mk();setupLevel();rs();requestAnimationFrame(loop);
+})();
+</script></body></html>
